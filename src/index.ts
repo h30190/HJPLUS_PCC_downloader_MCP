@@ -40,7 +40,8 @@ class PccDownloader {
   }
 
   private async getPage(): Promise<Page> {
-    if (!this.browser) await this.init();
+    // 瀏覽器可能已被外部關閉（例如 Windows 關機中斷），斷線時要重新啟動
+    if (!this.browser?.isConnected()) await this.init();
     const context = await this.browser!.newContext();
     return await context.newPage();
   }
@@ -63,11 +64,12 @@ class PccDownloader {
     // 1. 先嘗試 value 精確比對
     // 2. 再嘗試 label 文字包含比對（「03 混凝土」裡找「03」）
     // 3. 最後用 evaluate 直接設值並觸發 Vue change 事件
-    if (chapter) {
+    // "all" 是本工具自訂的值，網站沒有這個選項；網頁預設就是全部章節，不需選擇
+    if (chapter && chapter !== "all") {
       const select = page.locator("#tecCode");
       if (await select.count() > 0) {
-        const selected = await select.selectOption(chapter).catch(() => null)
-          ?? await select.selectOption({ label: chapter }).catch(() => null)
+        const selected = await select.selectOption(chapter, { timeout: 3000 }).catch(() => null)
+          ?? await select.selectOption({ label: chapter }, { timeout: 3000 }).catch(() => null)
           ?? await page.evaluate((ch) => {
             const sel = document.querySelector<HTMLSelectElement>("#tecCode");
             if (!sel) return false;
